@@ -1746,3 +1746,35 @@ a.period-step:hover {
   color: var(--muted);
   font-size: 0.82rem;
 }
+
+/* Excluir lançamento manual: ação discreta com confirmação em duas etapas. */
+.tx-del {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.78rem;
+  padding: 4px 0;
+  margin-right: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.tx-del.danger {
+  color: var(--bad);
+  font-weight: 600;
+}
+.tx-del:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.tx-del-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.tx-del-confirm [role="alert"] {
+  color: var(--bad);
+}

@@ -39,6 +39,8 @@ export type StatementTx = DayTx & {
   /** Rendimento de caixinha: não conta como entrada e aparece apagado. */
   isYield: boolean
   kind: Kind | null
+  /** Origem da linha: só 'manual' e 'shortcut' podem ser excluídas. */
+  source: string
   categoryName: string | null
   /** Lançamento manual sem par na Pluggy depois de 3 dias. */
   missingFromBank?: boolean
@@ -134,6 +136,7 @@ export async function loadStatementPage({
         deletedAt: t.deleted_at,
         description: isYield ? SAVINGS_YIELD_LABEL : (merchant?.display_name?.trim() || prettyDescription(t.description_raw)),
         kind: t.kind as Kind | null,
+        source: t.source as string,
         categoryName: category?.name ?? null,
         isYield,
         accountLabel: acc?.institution ?? acc?.name ?? '',
