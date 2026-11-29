@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseManualForm } from './form'
+import { isDuplicateKey, manualExternalId, parseEntryId, parseManualForm } from './form'
 
 const ACC = '11111111-1111-4111-8111-111111111111'
 const CAT = '22222222-2222-4222-8222-222222222222'
@@ -28,5 +28,23 @@ describe('parseManualForm', () => {
     expect(parseManualForm(g({ ...ok, category: 'x' }), now)).toEqual({ ok: false, error: 'categoria' })
     expect(parseManualForm(g({ ...ok, at: '2026-13-01T10:00' }), now)).toEqual({ ok: false, error: 'data' })
     expect(parseManualForm(g({ ...ok, at: '2026-12-10T10:00' }), now)).toEqual({ ok: false, error: 'data' })
+  })
+})
+
+describe('parseEntryId / manualExternalId', () => {
+  const ID = '33333333-3333-4333-8333-333333333333'
+  it('aceita uuid e normaliza para minúsculas', () => {
+    expect(parseEntryId(` ${ID.toUpperCase()} `)).toBe(ID)
+  })
+  it('rejeita vazio, nulo e lixo', () => {
+    for (const bad of [null, '', 'abc', ID + 'x', "x'; drop table--"]) expect(parseEntryId(bad)).toBeNull()
+  })
+  it('external_id tem prefixo manual:', () => {
+    expect(manualExternalId(ID)).toBe(`manual:${ID}`)
+  })
+  it('isDuplicateKey reconhece só 23505', () => {
+    expect(isDuplicateKey({ code: '23505' })).toBe(true)
+    expect(isDuplicateKey({ code: '23503' })).toBe(false)
+    expect(isDuplicateKey(null)).toBe(false)
   })
 })
