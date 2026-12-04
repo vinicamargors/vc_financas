@@ -39,6 +39,8 @@ export type StatementTx = DayTx & {
   /** Rendimento de caixinha: não conta como entrada e aparece apagado. */
   isYield: boolean
   kind: Kind | null
+  /** Origem da linha: só 'manual' e 'shortcut' podem ser excluídas. */
+  source: string
   categoryName: string | null
   /** Lançamento manual sem par na Pluggy depois de 3 dias. */
   missingFromBank?: boolean
@@ -62,21 +64,25 @@ export async function loadStatementPage({
   filter = 'tudo',
   limit = 50,
   days = 90,
+  range,
 }: {
   cursor?: string | null
   filter?: Filter
   limit?: number
   days?: number
+  /** Período escolhido; sem ele, os últimos `days` dias. Nunca passa de hoje. */
+  range?: { start: string; end: string }
 }): Promise<StatementPage> {
   const supabase = await createServerSupabase()
-  const since = toLocalDate(subDays(new Date(), days))
   const today = toLocalDate(new Date())
+  const since = range?.start ?? toLocalDate(subDays(new Date(), days))
+  const until = range && range.end < today ? range.end : today
   const after: StatementCursor | null = cursor ? decodeCursor(cursor) : null
   const pred = filterPredicate(filter)
 
   // Parcelas futuras do cartão ficam fora do extrato (são compromissos, não lançamentos).
   function base(from: StatementCursor | null) {
-    let q = supabase.from('transactions').select(COLUMNS).is('deleted_at', null).gte('date', since).lte('date', today)
+    let q = supabase.from('transactions').select(COLUMNS).is('deleted_at', null).gte('date', since).lte('date', until)
     if (pred) q = q.filter(pred.column, pred.op, pred.value === null ? null : pred.value)
     if (from) q = q.or(keysetOr(from))
     return q
@@ -130,6 +136,7 @@ export async function loadStatementPage({
         deletedAt: t.deleted_at,
         description: isYield ? SAVINGS_YIELD_LABEL : (merchant?.display_name?.trim() || prettyDescription(t.description_raw)),
         kind: t.kind as Kind | null,
+        source: t.source as string,
         categoryName: category?.name ?? null,
         isYield,
         accountLabel: acc?.institution ?? acc?.name ?? '',

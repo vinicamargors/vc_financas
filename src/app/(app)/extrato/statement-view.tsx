@@ -3,17 +3,53 @@
 import { formatTime } from '@/lib/format/date'
 import { BankMark } from '@/components/bank-mark'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { countsInDayTotal } from '@/lib/queries/totals'
 import { Money } from '@/components/money'
 import { formatDayLabel } from '@/lib/format/date'
 import type { StatementPage } from '@/lib/queries/statement'
 import { mergeGroups } from '@/lib/queries/statement-page'
 import { FILTERS, initials, rowDisplay, type Filter } from './statement-filter'
-import { loadMoreStatement } from './actions'
+import { isDeletableSource } from '@/lib/manual/delete'
+import { deleteEntryAction, loadMoreStatement } from './actions'
 
 function dayLabel(date: string, today: string, yesterday: string): string {
   if (date === today) return 'Hoje'
   if (date === yesterday) return 'Ontem'
   return formatDayLabel(date).replace(' de ', ' ').replace(/\.$/, '')
+}
+
+function DeleteControl({ id, onDeleted }: { id: string; onDeleted: (id: string) => void }) {
+  const [step, setStep] = useState<'idle' | 'confirm' | 'busy'>('idle')
+  const [failed, setFailed] = useState(false)
+  async function confirm() {
+    if (step === 'busy') return
+    setStep('busy')
+    setFailed(false)
+    try {
+      const r = await deleteEntryAction(id)
+      if (r.ok) return onDeleted(id)
+    } catch {}
+    setFailed(true)
+    setStep('confirm')
+  }
+  if (step === 'idle') {
+    return (
+      <button type="button" className="tx-del" onClick={() => setStep('confirm')}>
+        Excluir
+      </button>
+    )
+  }
+  return (
+    <span className="tx-del-confirm" role="group" aria-label="Confirmar exclusão">
+      {failed ? <span role="alert">Não foi possível excluir.</span> : <span>Excluir este lançamento?</span>}
+      <button type="button" className="tx-del danger" disabled={step === 'busy'} onClick={() => void confirm()}>
+        {step === 'busy' ? 'Excluindo…' : 'Sim, excluir'}
+      </button>
+      <button type="button" className="tx-del" disabled={step === 'busy'} onClick={() => setStep('idle')}>
+        Cancelar
+      </button>
+    </span>
+  )
 }
 
 function SkeletonRows({ count = 4 }: { count?: number }) {
@@ -33,7 +69,17 @@ function SkeletonRows({ count = 4 }: { count?: number }) {
   )
 }
 
-export function StatementView({ initial, today, yesterday }: { initial: StatementPage; today: string; yesterday: string }) {
+export function StatementView({
+  initial,
+  today,
+  yesterday,
+  range,
+}: {
+  initial: StatementPage
+  today: string
+  yesterday: string
+  range: { start: string; end: string }
+}) {
   const [filter, setFilter] = useState<Filter>('tudo')
   const [groups, setGroups] = useState(initial.groups)
   const [cursor, setCursor] = useState(initial.nextCursor)
@@ -51,7 +97,7 @@ export function StatementView({ initial, today, yesterday }: { initial: Statemen
     setLoading(true)
     setError(false)
     try {
-      const page = await loadMoreStatement(cursor, filter)
+      const page = await loadMoreStatement(cursor, filter, range.start, range.end)
       if (mine !== epoch.current) return
       setGroups((g) => mergeGroups(g, page.groups))
       setCursor(page.nextCursor)
@@ -61,7 +107,7 @@ export function StatementView({ initial, today, yesterday }: { initial: Statemen
       if (mine === epoch.current) setLoading(false)
       busy.current = false
     }
-  }, [cursor, filter])
+  }, [cursor, filter, range.start, range.end])
 
   async function changeFilter(next: Filter, force = false) {
     if (next === filter && !force) return
@@ -73,7 +119,7 @@ export function StatementView({ initial, today, yesterday }: { initial: Statemen
     setError(false)
     setLoading(true)
     try {
-      const page = await loadMoreStatement(null, next)
+      const page = await loadMoreStatement(null, next, range.start, range.end)
       if (mine !== epoch.current) return
       setGroups(page.groups)
       setCursor(page.nextCursor)
@@ -92,6 +138,18 @@ export function StatementView({ initial, today, yesterday }: { initial: Statemen
     return () => io.disconnect()
   }, [cursor, error, loadMore])
 
+  const removeEntry = useCallback((id: string) => {
+    setGroups((g) =>
+      g
+        .map((d) => {
+          const gone = d.items.find((i) => i.id === id)
+          if (!gone) return d
+          return { ...d, items: d.items.filter((i) => i.id !== id), totalCents: countsInDayTotal(gone.kind) ? d.totalCents - gone.amountCents : d.totalCents }
+        })
+        .filter((d) => d.items.length > 0),
+    )
+  }, [])
+
   const shown = groups
 
   return (
@@ -104,7 +162,7 @@ export function StatementView({ initial, today, yesterday }: { initial: Statemen
         ))}
       </div>
 
-      {shown.length === 0 && !loading && !error && <p className="empty">Nada por aqui neste filtro.</p>}
+      {shown.length === 0 && !loading && !error && <p className="empty">Nada por aqui neste período e filtro.</p>}
 
       {shown.map((day) => {
         const label = dayLabel(day.date, today, yesterday)
@@ -133,6 +191,7 @@ export function StatementView({ initial, today, yesterday }: { initial: Statemen
                       {t.accountLabel ? <BankMark institution={t.accountLabel} logoUrl={t.logoUrl} /> : null}
                       {[d.label, t.accountLabel, t.cardLast4 ? `cartão •••• ${t.cardLast4}` : null, t.occurredAt ? formatTime(t.occurredAt) : null].filter(Boolean).join(' · ')}
                     </span>
+                    {isDeletableSource(t.source) ? <DeleteControl id={t.id} onDeleted={removeEntry} /> : null}
                   </span>
                   <Money cents={t.amountCents} sign className={`am${d.neutral ? ' neu' : t.amountCents > 0 ? ' in' : ''}`} />
                 </li>

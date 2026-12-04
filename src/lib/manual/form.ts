@@ -58,3 +58,19 @@ export function parseManualForm(get: (k: string) => string | null, now: Date): {
     },
   }
 }
+
+/** Id do lançamento gerado no servidor ao desenhar o formulário; só aceita uuid. */
+export function parseEntryId(raw: string | null): string | null {
+  const v = (raw ?? '').trim()
+  return UUID_RE.test(v) ? v.toLowerCase() : null
+}
+
+/** `external_id` do lançamento manual: o mesmo envio repetido bate na unique (user_id, external_id). */
+export function manualExternalId(entryId: string): string {
+  return `manual:${entryId}`
+}
+
+/** Violação de unique (23505): o lançamento já foi gravado por um envio anterior. */
+export function isDuplicateKey(error: { code?: string } | null | undefined): boolean {
+  return error?.code === '23505'
+}

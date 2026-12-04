@@ -5,7 +5,7 @@ import type { DayGroup, StatementTx } from '@/lib/queries/statement'
 
 const tx = (id: string, amountCents: number, cardLast4: string | null = null, kind: Kind | null = amountCents > 0 ? 'income' : 'expense'): StatementTx => ({
   kind,
-  categoryName: null,
+  categoryName: null, source: 'pluggy',
   id,
   logoUrl: null,
   occurredAt: null,

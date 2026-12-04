@@ -17,6 +17,8 @@ import { loadBenefitWithRecharges } from '@/lib/queries/benefit'
 import { loadRealSpending } from '@/lib/queries/spending'
 import { loadReview, reviewCount } from '@/lib/queries/review'
 import { createServerSupabase, requireUser } from '@/lib/supabase/server'
+import { FreeWarning } from '@/components/free-warning'
+import { ExtraIncomeSection } from './pagamento/extra-income'
 import { safeErrorMessage } from '@/lib/sync/safe-error'
 
 export const dynamic = 'force-dynamic'
@@ -117,6 +119,23 @@ function FreeHero({ data, free }: { data: CycleData; free: FreeResult }) {
         Cartão neste ciclo: <Money cents={free.cardThisCycleCents} /> → próximo salário
       </p>
     </section>
+  )
+}
+
+function ReportTile() {
+  return (
+    <div className="tiles">
+      <Link href="/relatorio" className="tile">
+        <span className="n neutral" aria-hidden="true">
+          <Icon name="pie" />
+        </span>
+        <div>
+          <span className="t">Relatório do ciclo</span>
+          <span className="m">Entradas, saídas, categorias e comparação</span>
+        </div>
+        <span className="go">Ver</span>
+      </Link>
+    </div>
   )
 }
 
@@ -259,13 +278,17 @@ export default async function InicioPage() {
     <main>
       {hello}
       {cycleData && free ? (
-        <FreeHero data={cycleData} free={free} />
+        <>
+          <FreeHero data={cycleData} free={free} />
+          <FreeWarning freeCents={free.freeCents} balanceCents={summary.totalCents} />
+        </>
       ) : (
         <>
           <h1 className="sr-only">Início</h1>
           {needsSalary && <SalaryTile />}
         </>
       )}
+      {cycleData && free && <ExtraIncomeSection items={cycleData.extraIncomes} canToggle={cycleData.freeCountedAvailable} />}
       {cycleData && showPaymentDay(cycleData.cycle, today) && <PaymentDayTile />}
       <section className="balance secondary" aria-labelledby="saldo-titulo">
         <h2 id="saldo-titulo" className="label">
@@ -305,6 +328,7 @@ export default async function InicioPage() {
         </section>
       )}
       <QuickActions reviewCount={toReview} />
+      <ReportTile />
       <ConnectionStatus connections={connections} />
       {toReview > 0 && <ReviewTile count={toReview} />}
       {goalsSummary?.fgtsReminder && (

@@ -2,7 +2,9 @@ import Link from 'next/link'
 import { formatInTimeZone } from 'date-fns-tz'
 import { TZ } from '@/lib/format/date'
 import { createServerSupabase, requireUser } from '@/lib/supabase/server'
+import { randomUUID } from 'node:crypto'
 import { saveManualAction } from './actions'
+import { SubmitButton } from './submit-button'
 
 export const metadata = { title: 'Lançar' }
 export const dynamic = 'force-dynamic'
@@ -28,6 +30,7 @@ export default async function LancarPage({ searchParams }: { searchParams: Promi
     db.from('categories').select('id, name').eq('user_id', user.id).order('name'),
   ])
   if (accounts.error || categories.error) throw new Error('Falha ao carregar contas')
+  const entryId = randomUUID()
   const now = formatInTimeZone(new Date(), TZ, "yyyy-MM-dd'T'HH:mm")
 
   return (
@@ -53,6 +56,7 @@ export default async function LancarPage({ searchParams }: { searchParams: Promi
         </p>
       ) : (
         <form action={saveManualAction} className="cm-form">
+          <input type="hidden" name="entryId" value={entryId} />
           <fieldset className="field">
             <small>Tipo</small>
             <label className="check-row">
@@ -95,9 +99,7 @@ export default async function LancarPage({ searchParams }: { searchParams: Promi
             <small>Data e hora</small>
             <input name="at" type="datetime-local" defaultValue={now} max={now.slice(0, 10) + 'T23:59'} />
           </label>
-          <button type="submit" className="btn">
-            Lançar
-          </button>
+          <SubmitButton />
         </form>
       )}
     </main>
